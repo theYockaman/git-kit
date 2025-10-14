@@ -4,7 +4,7 @@ set -euo pipefail
 IFS=$'\n\t'
 
 # ----------------------
-# Global Variables
+# Configuration
 # ----------------------
 APP_NAME="git-utility"
 WHIPTAIL=false
@@ -13,12 +13,11 @@ ARGS=()
 # ----------------------
 # Source Utils
 # ----------------------
-# Try /usr/local/lib first, fall back to ../lib relative to this script
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Try installed location first, then fall back to local (for running from repo)
 if [ -f "/usr/local/lib/$APP_NAME/utils.sh" ]; then
     source "/usr/local/lib/$APP_NAME/utils.sh"
-elif [ -f "$SCRIPT_DIR/../lib/utils.sh" ]; then
-    source "$SCRIPT_DIR/../lib/utils.sh"
+elif [ -f "$(dirname "$0")/../lib/utils.sh" ]; then
+    source "$(dirname "$0")/../lib/utils.sh"
 else
     echo "Error: Could not find utils.sh" >&2
     exit 1
@@ -28,15 +27,15 @@ fi
 # Main Menu Function (Whiptail Mode)
 # ----------------------
 main_menu() {
-    # Ensure whiptail is installed
+    # Check if Whiptail is installed
     if ! command -v whiptail &> /dev/null; then
-        echo "Installing whiptail..."
+        echo "Whiptail is not installed. Installing..."
         sudo apt update
         sudo apt install whiptail -y
     fi
 
     while true; do
-        CHOICE=$(whiptail --title "Select an Action" --menu "Choose an option:" 20 60 10 \
+        CHOICE=$(whiptail --title "Git Utility - Select an Action" --menu "Choose an option:" 20 60 10 \
             "Install Repository" "" \
             "Pull Repository" "" \
             "Push Repository" "" \
@@ -66,37 +65,34 @@ main_menu() {
 }
 
 # ----------------------
-# CLI Command Dispatcher
+# CLI Command Handler
 # ----------------------
-run_cli_command() {
+run_command() {
     local cmd="$1"
     shift
     
     case "$cmd" in
-        install-repo)
+        "install-repo")
             install_repository "$@"
             ;;
-        pull-repo)
+        "pull-repo")
             pull_repository "$@"
             ;;
-        push-repo)
+        "push-repo")
             push_repository "$@"
             ;;
-        config-git)
+        "config-git")
             config_git "$@"
             ;;
-        clean-history)
+        "clean-history")
             clean_history "$@"
             ;;
-        delete)
+        "delete")
             delete_app "$@"
-            ;;
-        quit)
-            exit_app
             ;;
         *)
             echo "Unknown command: $cmd" >&2
-            echo "Available commands: install-repo, pull-repo, push-repo, config-git, clean-history, delete, quit" >&2
+            echo "Run 'git-utility --help' for usage information."
             exit 1
             ;;
     esac
@@ -106,22 +102,20 @@ run_cli_command() {
 # Entry Point
 # ----------------------
 main() {
-    # Parse global arguments
+    # Parse global arguments (--whiptail, --help)
     parse_global_args "$@"
-    
-    # Set positional parameters to remaining args
-    set -- "${ARGS[@]}"
-    
+
+    # Dual-mode: whiptail menu or CLI commands
     if [ "$WHIPTAIL" = true ]; then
-        # Whiptail mode
+        # Launch whiptail menu
         main_menu
-    elif [ $# -ge 1 ]; then
-        # CLI mode with command
-        run_cli_command "$@"
+    elif [ ${#ARGS[@]} -eq 0 ]; then
+        # No arguments and no --whiptail: show help
+        show_help
+        exit 0
     else
-        # No command and no --whiptail flag: default to whiptail mode
-        WHIPTAIL=true
-        main_menu
+        # CLI mode: run the specified command
+        run_command "${ARGS[@]}"
     fi
 }
 
