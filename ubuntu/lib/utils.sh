@@ -82,7 +82,7 @@ push_repository(){
     source /usr/local/lib/git-utility/push_repository.sh
 }
 
-exit_program() {
+exit_app() {
     echo "Exiting program."
     exit 0
 }

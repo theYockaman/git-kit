@@ -24,7 +24,7 @@ else
 fi
 
 # ----------------------
-# Main Menu Function
+# Main Menu Function (Whiptail Mode)
 # ----------------------
 main_menu() {
     # Check if Whiptail is installed
@@ -58,7 +58,7 @@ main_menu() {
             "Config Git") config_git ;;  
             "Clean History") clean_history ;;
             "Delete") delete_app ;;
-            "Exit") exit_program ;;
+            "Exit") exit_app ;;
             *) whiptail --title "Error" --msgbox "Invalid option selected!" 10 50 ;;
         esac
     done
