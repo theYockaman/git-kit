@@ -4,18 +4,36 @@ set -euo pipefail
 IFS=$'\n\t'
 
 # ----------------------
-# Helper Functions
+# Global Variables
 # ----------------------
-source "/usr/local/lib/git-utility/utils.sh"
-
+APP_NAME="git-utility"
+WHIPTAIL=false
+ARGS=()
 
 # ----------------------
-# Main Menu Function
+# Source Utils
+# ----------------------
+# Try /usr/local/lib first, fall back to ../lib relative to this script
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "/usr/local/lib/$APP_NAME/utils.sh" ]; then
+    source "/usr/local/lib/$APP_NAME/utils.sh"
+elif [ -f "$SCRIPT_DIR/../lib/utils.sh" ]; then
+    source "$SCRIPT_DIR/../lib/utils.sh"
+else
+    echo "Error: Could not find utils.sh" >&2
+    exit 1
+fi
+
+# ----------------------
+# Main Menu Function (Whiptail Mode)
 # ----------------------
 main_menu() {
-
-    
-    OPTIONS=("Install Repository" "Pull Repository" "Push Repository" "Config Git" "Clean History" "Delete" "Exit")
+    # Ensure whiptail is installed
+    if ! command -v whiptail &> /dev/null; then
+        echo "Installing whiptail..."
+        sudo apt update
+        sudo apt install whiptail -y
+    fi
 
     while true; do
         CHOICE=$(whiptail --title "Select an Action" --menu "Choose an option:" 20 60 10 \
@@ -41,64 +59,69 @@ main_menu() {
             "Config Git") config_git ;;  
             "Clean History") clean_history ;;
             "Delete") delete_app ;;
-            "Exit") exit_program ;;
+            "Exit") exit_app ;;
             *) whiptail --title "Error" --msgbox "Invalid option selected!" 10 50 ;;
         esac
     done
 }
 
-
-
-
-run_command() {
-    case $1 in
-        "install-repo")
-            install_repository &
+# ----------------------
+# CLI Command Dispatcher
+# ----------------------
+run_cli_command() {
+    local cmd="$1"
+    shift
+    
+    case "$cmd" in
+        install-repo)
+            install_repository "$@"
             ;;
-        "pull-repo")
-            pull_repository &
+        pull-repo)
+            pull_repository "$@"
             ;;
-        "push-repo")
-            push_repository &
+        push-repo)
+            push_repository "$@"
             ;;
-        "config-git")
-            config_git &
+        config-git)
+            config_git "$@"
             ;;
-        "clean-history")
-            clean_history &
+        clean-history)
+            clean_history "$@"
             ;;
-        "delete")
-            delete_app &
+        delete)
+            delete_app "$@"
             ;;
-        "quit")
-            exit 0
+        quit)
+            exit_app
             ;;
         *)
-            echo "Unknown command: $1"
+            echo "Unknown command: $cmd" >&2
+            echo "Available commands: install-repo, pull-repo, push-repo, config-git, clean-history, delete, quit" >&2
             exit 1
             ;;
     esac
 }
 
-
-
-
 # ----------------------
 # Entry Point
 # ----------------------
 main() {
-
-    if [ $# -ge 1 ]; then
-        run_command "$1"
-    else
-        # Check if Whiptail is installed
-        if ! command -v whiptail &> /dev/null; then
-            sudo apt update
-            sudo apt install whiptail -y
-        fi
-
+    # Parse global arguments
+    parse_global_args "$@"
+    
+    # Set positional parameters to remaining args
+    set -- "${ARGS[@]}"
+    
+    if [ "$WHIPTAIL" = true ]; then
+        # Whiptail mode
         main_menu
-
+    elif [ $# -ge 1 ]; then
+        # CLI mode with command
+        run_cli_command "$@"
+    else
+        # No command and no --whiptail flag: default to whiptail mode
+        WHIPTAIL=true
+        main_menu
     fi
 }
 

@@ -3,6 +3,21 @@
 set -euo pipefail
 IFS=$'\n\t'
 
+# Parse global arguments (--whiptail flag)
+parse_global_args() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --whiptail)
+                WHIPTAIL=true
+                shift
+                ;;
+            *)
+                ARGS+=("$1")
+                shift
+                ;;
+        esac
+    done
+}
 
 install_repository(){
     source /usr/local/lib/git-utility/install_repository.sh
@@ -16,7 +31,7 @@ push_repository(){
     source /usr/local/lib/git-utility/push_repository.sh
 }
 
-exit_program() {
+exit_app() {
     echo "Exiting program."
     exit 0
 }
