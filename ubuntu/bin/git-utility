@@ -4,21 +4,38 @@ set -euo pipefail
 IFS=$'\n\t'
 
 # ----------------------
-# Helper Functions
+# Configuration
 # ----------------------
-source "/usr/local/lib/git-utility/utils.sh"
+APP_NAME="git-utility"
+WHIPTAIL=false
+ARGS=()
 
+# ----------------------
+# Source Utils
+# ----------------------
+# Try installed location first, then fall back to local (for running from repo)
+if [ -f "/usr/local/lib/$APP_NAME/utils.sh" ]; then
+    source "/usr/local/lib/$APP_NAME/utils.sh"
+elif [ -f "$(dirname "$0")/../lib/utils.sh" ]; then
+    source "$(dirname "$0")/../lib/utils.sh"
+else
+    echo "Error: Could not find utils.sh" >&2
+    exit 1
+fi
 
 # ----------------------
 # Main Menu Function
 # ----------------------
 main_menu() {
-
-    
-    OPTIONS=("Install Repository" "Pull Repository" "Push Repository" "Config Git" "Clean History" "Delete" "Exit")
+    # Check if Whiptail is installed
+    if ! command -v whiptail &> /dev/null; then
+        echo "Whiptail is not installed. Installing..."
+        sudo apt update
+        sudo apt install whiptail -y
+    fi
 
     while true; do
-        CHOICE=$(whiptail --title "Select an Action" --menu "Choose an option:" 20 60 10 \
+        CHOICE=$(whiptail --title "Git Utility - Select an Action" --menu "Choose an option:" 20 60 10 \
             "Install Repository" "" \
             "Pull Repository" "" \
             "Push Repository" "" \
@@ -47,58 +64,58 @@ main_menu() {
     done
 }
 
-
-
-
+# ----------------------
+# CLI Command Handler
+# ----------------------
 run_command() {
-    case $1 in
+    local cmd="$1"
+    shift
+    
+    case "$cmd" in
         "install-repo")
-            install_repository &
+            install_repository "$@"
             ;;
         "pull-repo")
-            pull_repository &
+            pull_repository "$@"
             ;;
         "push-repo")
-            push_repository &
+            push_repository "$@"
             ;;
         "config-git")
-            config_git &
+            config_git "$@"
             ;;
         "clean-history")
-            clean_history &
+            clean_history "$@"
             ;;
         "delete")
-            delete_app &
-            ;;
-        "quit")
-            exit 0
+            delete_app "$@"
             ;;
         *)
-            echo "Unknown command: $1"
+            echo "Unknown command: $cmd" >&2
+            echo "Run 'git-utility --help' for usage information."
             exit 1
             ;;
     esac
 }
 
-
-
-
 # ----------------------
 # Entry Point
 # ----------------------
 main() {
+    # Parse global arguments (--whiptail, --help)
+    parse_global_args "$@"
 
-    if [ $# -ge 1 ]; then
-        run_command "$1"
-    else
-        # Check if Whiptail is installed
-        if ! command -v whiptail &> /dev/null; then
-            sudo apt update
-            sudo apt install whiptail -y
-        fi
-
+    # Dual-mode: whiptail menu or CLI commands
+    if [ "$WHIPTAIL" = true ]; then
+        # Launch whiptail menu
         main_menu
-
+    elif [ ${#ARGS[@]} -eq 0 ]; then
+        # No arguments and no --whiptail: show help
+        show_help
+        exit 0
+    else
+        # CLI mode: run the specified command
+        run_command "${ARGS[@]}"
     fi
 }
 
