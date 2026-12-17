@@ -15,7 +15,7 @@ A Git repository management tool that simplifies installation, configuration, an
 
 ### Ubuntu/Debian
 ```bash
-sudo curl -s https://raw.githubusercontent.com/theYockaman/git-utility/main/ubuntu/install.sh | sudo bash
+sudo curl -s https://raw.githubusercontent.com/theYockaman/git-kit/main/ubuntu/install.sh | sudo bash
 ```
 
 After installation, the `git-utility` command will be available system-wide.
