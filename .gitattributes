@@ -1,0 +1,3 @@
+# Every text file uses LF on every checkout. Git for Windows converts to CRLF by default, which
+# makes Prettier and Ruff report every file as misformatted.
+* text=auto eol=lf

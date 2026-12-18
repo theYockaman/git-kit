@@ -1,144 +1,137 @@
-# git-utility
+# git-kit
 
-A Git repository management tool that simplifies installation, configuration, and management of GitHub repositories on Ubuntu/Debian systems.
+Clone, pull, push and reset the history of GitHub repositories kept in one folder, and set up Git's
+name, email and GitHub token, from one command. Python, standard library only; runs on Linux,
+macOS and Windows. It replaces the old Bash `git-utility`, with the same commands.
 
-## Features
+## Install
 
-- **Dual-Mode Operation**: Interactive whiptail menu or direct CLI commands
-- **Repository Management**: Install, pull, push, and delete GitHub repositories
-- **Git Configuration**: Easy setup of Git credentials and settings
-- **History Cleanup**: Clean and reset repository history when needed
-- **Backup Integration**: Works with centralized backup system using `/etc/nas-utility.conf`
-- **Safe Operations**: Built-in error handling and user confirmations
-
-## Installation 
-
-### Ubuntu/Debian
 ```bash
-sudo curl -s https://raw.githubusercontent.com/theYockaman/git-kit/main/ubuntu/install.sh | sudo bash
+uv tool install git+https://github.com/theYockaman/git-kit
+# or
+pipx install git+https://github.com/theYockaman/git-kit
 ```
 
-After installation, the `git-utility` command will be available system-wide.
+Needs Git on the `PATH` and Python 3.11 or later. `git-kit delete` uninstalls it again.
 
 ## Usage
 
-### Interactive Menu Mode
-
-Launch the interactive whiptail menu:
-
 ```bash
-git-utility --whiptail
+git-kit --help
+git-kit install-repo theYockaman git-kit     # clone into the repos folder
+git-kit pull-repo git-kit                    # pull origin main
+git-kit push-repo git-kit                    # push origin main
+git-kit config-git "Ada Lovelace" ada@example.com   # asks for the token without echoing it
+git-kit clean-history git-kit "Fresh start"  # one commit, force-pushed; asks first
+git-kit menu                                 # pick a command from a menu
+git-kit delete                               # uninstall git-kit
 ```
 
-The menu provides the following options:
-- **Install Repository**: Clone a GitHub repository to `/opt/github`
-- **Pull Repository**: Pull latest changes from a repository
-- **Push Repository**: Push local changes to remote
-- **Config Git**: Configure Git username, email, and Personal Access Token
-- **Clean History**: Reset repository history (creates fresh orphan branch)
-- **Delete**: Uninstall git-utility from the system
-- **Exit**: Close the menu
+| Command                                | What it does                                                   |
+| -------------------------------------- | -------------------------------------------------------------- |
+| `install-repo <owner> <repo>`          | `git clone https://github.com/<owner>/<repo>.git` into the folder |
+| `pull-repo <repo>`                     | `git pull origin <branch>`                                     |
+| `push-repo <repo>`                     | `git push origin <branch>`                                     |
+| `config-git [username] [email] [pat]`  | Set `user.name` / `user.email` and store the token for github.com |
+| `clean-history <repo> [message]`       | Replace the branch's history with one commit and force-push it |
+| `delete`                               | Uninstall git-kit (`uv tool uninstall` or `pip uninstall`)     |
+| `menu` (or `--whiptail`)               | Interactive menu of the commands above                         |
 
-### CLI Mode
+Missing arguments are asked for when you run it in a terminal; in a script they are an error.
 
-Run commands directly without the interactive menu:
+| Option           | Meaning                                                                   |
+| ---------------- | ------------------------------------------------------------------------- |
+| `--dest DIR`     | Repos folder. Default: `$GIT_KIT_DEST`, else `/opt/github`, or `~/github` on Windows |
+| `--branch NAME`  | Branch for pull, push and clean-history (default `main`)                  |
+| `--sudo`         | Run git in the repos folder with `sudo`, for a root-owned `/opt/github`   |
+| `-n, --dry-run`  | Print the commands without running them                                   |
+| `-y, --yes`      | Don't ask before `clean-history`                                          |
 
-```bash
-# Show help
-git-utility --help
+Every command is printed as `+ <command>` before it runs. Tokens never appear on a command line or
+in that output: `config-git` hands the token to Git's credential helper on standard input. If no
+helper is set it sets `store`, which keeps the token unencrypted in `~/.git-credentials`; set
+`credential.helper` to `manager` or `osxkeychain` first to keep it in the system's secure store.
 
-# Install a repository
-git-utility install-repo <owner> <repo>
-git-utility install-repo theYockaman git-utility
+### As a library
 
-# Pull repository updates
-git-utility pull-repo <repo>
-git-utility pull-repo git-utility
+```python
+from pathlib import Path
 
-# Push repository changes
-git-utility push-repo <repo>
-git-utility push-repo git-utility
+from git_kit import Runner, install_repo, pull_repo
 
-# Configure Git settings
-git-utility config-git [username] [email] [pat]
-git-utility config-git "John Doe" "john@example.com" "ghp_token123"
-
-# Clean repository history
-git-utility clean-history <repo> [description]
-git-utility clean-history git-utility "Initial commit"
-
-# Uninstall git-utility
-git-utility delete
+runner = Runner(dry_run=True)  # print the commands only
+install_repo("theYockaman", "git-kit", dest=Path("~/github").expanduser(), runner=runner)
+pull_repo("git-kit", dest=Path("~/github").expanduser(), runner=runner)
 ```
 
-### Default Behavior
+## Backup integration
 
-Running `git-utility` without arguments shows the help message. Use `--whiptail` flag to launch the interactive menu.
-
-## Backup Integration
-
-git-utility integrates with the centralized backup system used by nas-utility:
-
-### Configuration
-
-The backup system uses:
-- **`/etc/nas-utility.conf`**: Contains `BACKUP_DIR` configuration
-- **`/etc/backup_dirs.list`**: Registry of directories to backup
-
-### Repository Backup
-
-Repositories installed via git-utility are stored in `/opt/github/` and can be added to the backup system:
+On a server that uses the nas-utility backup system, repositories cloned into `/opt/github` can be
+backed up like any other folder: add the path to `/etc/backup_dirs.list`.
 
 ```bash
-# Add repository to backup list
 echo "/opt/github/my-repo" | sudo tee -a /etc/backup_dirs.list
-
-# The backup system will include this directory in scheduled backups
 ```
-
-### Backup Workflow
-
-1. Install repositories using git-utility
-2. Register repository paths in `/etc/backup_dirs.list`
-3. The centralized backup system (nas-utility) backs up registered paths to `BACKUP_DIR`
-4. Repositories are safely backed up along with other system data
-
-## Repository Structure
-
-- `/opt/github/`: Default location for installed repositories
-- `/usr/local/bin/git-utility`: Main executable script
-- `/usr/local/lib/git-utility/`: Library functions and utilities
-
-## Requirements
-
-- Ubuntu/Debian Linux
-- Git (automatically installed if missing)
-- Whiptail (automatically installed if missing)
-- Sudo privileges for installation and repository management
 
 ## Development
 
-### Running from Source
-
-The script supports running from the repository without installation:
-
-```bash
-cd /path/to/git-utility
-./ubuntu/bin/git-utility --help
-```
-
-### Testing
-
-Tests are located in `ubuntu/tests/`:
+Needs [uv](https://docs.astral.sh/uv/). It installs the right Python (pinned in `.python-version`)
+on first use.
 
 ```bash
-bash ubuntu/tests/test_install_git.sh
+uv sync                    # create .venv with the package and dev tools
+uv run scripts/check.py    # format, lint, types, tests, build, then install the wheel and use it
 ```
 
-## Future Enhancements
+| Command                   | What it does                                                        |
+| ------------------------- | ------------------------------------------------------------------- |
+| `uv run pytest`           | Run tests and doctests (`--cov` for a coverage report)              |
+| `uv run mypy`             | Type-check (strict)                                                 |
+| `uv run ruff check .`     | Lint (`--fix` to auto-fix)                                          |
+| `uv run ruff format .`    | Format (`--check` to only check)                                    |
+| `uv build`                | Build the wheel and sdist into `dist/`                              |
+| `uv run scripts/check.py` | Everything above, then install the wheel in a fresh venv and use it |
+| `uv run git-kit --help`   | Try the CLI from your checkout                                      |
 
-- [ ] Support for additional Git hosting platforms
-- [ ] Automated backup scheduling integration
-- [ ] Repository status dashboard
-- [ ] Batch operations for multiple repositories
-- [ ] Advanced history management options
+The tests run real Git against bare repositories in a temporary folder, with `HOME` and Git's
+global config pointed there, so they never touch your repositories or settings.
+
+## Project layout
+
+```
+src/git_kit/
+  __init__.py       main import: git_kit
+  repos.py          install_repo, pull_repo, push_repo, clean_history
+  credentials.py    configure_git: identity and GitHub token
+  runner.py         Runner: echoes and runs commands, or only echoes them (dry run)
+  cli.py            CLI: run() holds the logic, main() is the console script
+  __main__.py       python -m git_kit
+  py.typed          tells type checkers the package ships types
+tests/              pytest tests, one file per module
+scripts/check.py    runs every check and smoke-tests the built wheel
+pyproject.toml      metadata, dependencies and tool settings (Ruff, mypy, pytest, coverage)
+uv.lock             locked dev tool versions; commit it
+.github/            Dependabot, PR template, issue templates
+AGENTS.md           conventions for AI coding agents
+CLAUDE.md           Claude Code entry point (imports AGENTS.md)
+.claude/skills/     Claude Code skills: add-api, add-cli-command, release
+TEMPLATE_VERSION    the package-template version this package started from
+```
+
+## Releasing
+
+You publish releases from your own machine. There is no release workflow.
+
+1. Once: make a PyPI API token and set it as `UV_PUBLISH_TOKEN` (or pass `--token` to
+   `uv publish`).
+2. Move the **Unreleased** entries in `CHANGELOG.md` under the new version and today's date.
+3. `uv version --bump patch` (or `minor` / `major`), commit, then `git tag "v$(uv version --short)"`.
+4. `uv run scripts/check.py`. It rebuilds `dist/` from the tagged version and tests the wheel.
+5. `uv publish`. A PyPI version can never be uploaded twice.
+6. `git push --follow-tags`, then `gh release create vX.Y.Z dist/* --notes "<the changelog section>"`.
+
+In Claude Code, `/release patch` walks through this and asks before publishing.
+
+## License
+
+[MIT](LICENSE)
